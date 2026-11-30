@@ -3728,40 +3728,6 @@ select option,
   z-index: 1;
 }
 
-/* Compact map filters share the same surface language as the dashboard. */
-.map-lens .line-control-panel {
-  z-index: 1000;
-  max-width: min(24rem, calc(100% - 2rem));
-  max-height: calc(100% - 1rem);
-  overflow: hidden;
-  display: block;
-}
-
-.map-lens .line-control-panel > div:last-child {
-  max-height: min(12.5rem, calc(100% - 3rem));
-  overflow-y: auto;
-}
-
-.map-lines-control {
-  flex: 0 0 auto;
-}
-
-.map-lines-control > button {
-  white-space: nowrap;
-}
-
-.map-lines-control__panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 0;
-  z-index: 1200;
-  min-width: 12rem;
-}
-
-.map-lines-control__panel .line-control-panel {
-  max-height: min(16rem, calc(100vh - 9rem));
-}
-
 /* Keep the station picker compact so the nearby-bays surface remains visible
    underneath it. The station list itself scrolls inside the shorter panel. */
 .map-station-dropdown {
@@ -4421,11 +4387,6 @@ select option,
     padding-inline: 0.75rem;
   }
 
-  .map-lines-control {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
   .map-station-dropdown {
     top: 7.35rem;
     right: 0.75rem;
@@ -4825,6 +4786,13 @@ select option,
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
 }
 
+.workspace-map-control[aria-expanded="true"],
+.map-capsule[aria-expanded="true"] {
+  background-color: #ffffff !important;
+  border-color: rgba(0, 113, 227, 0.45) !important;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14), 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+}
+
 .dark .workspace-map-control,
 .dark .map-capsule {
   background-color: rgba(28, 28, 30, 0.88) !important;
@@ -4839,8 +4807,21 @@ select option,
   border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
+.dark .workspace-map-control[aria-expanded="true"],
+.dark .map-capsule[aria-expanded="true"] {
+  background-color: rgba(44, 44, 46, 0.98) !important;
+  border-color: rgba(64, 156, 255, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(64, 156, 255, 0.2), 0 6px 18px rgba(0, 0, 0, 0.5) !important;
+}
+
+.workspace-map-control.is-active-bus,
+.map-capsule.is-active-bus,
+.workspace-map-control.is-active-bus:hover,
+.map-capsule.is-active-bus:hover,
 .dark .workspace-map-control.is-active-bus,
-.dark .map-capsule.is-active-bus {
+.dark .map-capsule.is-active-bus,
+.dark .workspace-map-control.is-active-bus:hover,
+.dark .map-capsule.is-active-bus:hover {
   background-color: #059669 !important;
   border-color: #10b981 !important;
   color: #ffffff !important;

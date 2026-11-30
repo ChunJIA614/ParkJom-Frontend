@@ -175,6 +175,13 @@ export default function PublicParkingPayPage() {
       const updated = await checkoutPublicWallet(session.sessionCode);
       setSession(updated);
       setPaymentSuccess(true);
+      if (user?.token) {
+        getWalletSummary(user.token)
+          .then((res) => {
+            setWalletBalance(res.balance);
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Wallet payment failed.');
     } finally {

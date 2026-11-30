@@ -19,7 +19,6 @@ import SystemSelect from '@/components/ui/SystemSelect';
 import { apiRequest } from '@/services/apiClient';
 import {
   createManagementAccount,
-  getManagementInvitationLink,
   listManagementAccounts,
   updateManagementAccount,
 } from '@/features/management/api/managementApi';
@@ -201,25 +200,6 @@ export default function PropertyManagementAccounts({ addActivityLog }: PropertyM
       text: action === 'created' ? 'Property management account created.' : 'Property management account updated.',
       invitationLink: link,
     };
-  };
-
-  const handleCopyAccountLink = async (account: ManagementAccount) => {
-    if (account.invitationLink) {
-      await copyToClipboard(account.invitationLink, account.managementAccountId);
-      return;
-    }
-    try {
-      const result = await getManagementInvitationLink(token, account.managementAccountId);
-      if (result.invitationLink) {
-        account.invitationLink = result.invitationLink;
-        await copyToClipboard(result.invitationLink, account.managementAccountId);
-      }
-    } catch (err) {
-      setFeedback({
-        tone: 'error',
-        text: err instanceof Error ? err.message : 'Unable to generate invitation link.',
-      });
-    }
   };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
@@ -480,26 +460,6 @@ export default function PropertyManagementAccounts({ addActivityLog }: PropertyM
                       </td>
                       <td className="py-3 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {acc.mustChangePassword && (
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyAccountLink(acc)}
-                              className="min-h-9 px-3 rounded-lg border border-black/[0.1] dark:border-white/[0.14] text-[12px] font-semibold inline-flex items-center gap-1.5 text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
-                              title="Copy 14-day invitation link to send directly to manager"
-                            >
-                              {copiedId === acc.managementAccountId ? (
-                                <>
-                                  <Check size={12} className="text-[#30d158]" aria-hidden="true" />
-                                  <span className="text-[#30d158]">Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy size={12} aria-hidden="true" />
-                                  <span>Copy Link</span>
-                                </>
-                              )}
-                            </button>
-                          )}
                           <button
                             type="button"
                             onClick={() => void handleResendInvitation(acc)}

@@ -520,248 +520,495 @@ function createBusStopIcon(stopName: string, color: string = '#008716'): L.DivIc
   });
 }
 
+const MAP_PANEL_BASE_CLASS =
+  'absolute inset-x-0 bottom-0 z-[1001] max-h-[calc(100%-3.75rem)] rounded-t-2xl border-t sm:inset-x-auto sm:bottom-auto sm:top-[64px] sm:right-3 sm:max-h-[calc(100%-5rem)] sm:rounded-2xl sm:border flex flex-col overflow-hidden bg-white/96 dark:bg-[#1c1c1e]/96 backdrop-blur-xl border-slate-200/90 dark:border-white/12 shadow-2xl dark:shadow-[0_16px_44px_rgba(0,0,0,0.65)] animate-slide-up';
+
+interface BusRouteListRowProps {
+  route: RapidBusRoute;
+  selected: boolean;
+  liveCount: number;
+  subtitle?: string;
+  highlighted?: boolean;
+  onSelect: () => void;
+}
+
+/** Shared selectable bus route row for the Rapid KL bus routes sheet/popover. */
+function BusRouteListRow({
+  route,
+  selected,
+  liveCount,
+  subtitle,
+  highlighted = false,
+  onSelect,
+}: BusRouteListRowProps) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`w-full min-h-[44px] sm:min-h-0 text-left px-3 py-2 sm:py-1.5 text-xs rounded-xl transition-colors flex items-center justify-between gap-2 ${
+        selected
+          ? 'bg-emerald-600 text-white font-bold shadow-xs'
+          : highlighted
+          ? 'bg-emerald-50/80 dark:bg-emerald-500/12 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/20 text-slate-800 dark:text-zinc-100'
+          : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100/80 dark:hover:bg-white/10'
+      }`}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+              selected
+                ? 'bg-emerald-800 text-white'
+                : highlighted
+                ? 'bg-emerald-200/90 dark:bg-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200'
+            }`}
+          >
+            {route.shortName}
+          </span>
+          <span className={`truncate ${highlighted ? 'font-semibold' : 'font-medium'}`}>
+            {route.longName}
+          </span>
+        </div>
+        {subtitle && (
+          <div
+            className={`text-[10px] mt-0.5 truncate ${
+              selected ? 'text-emerald-100' : 'text-emerald-700 dark:text-emerald-300'
+            }`}
+          >
+            {subtitle}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        {liveCount > 0 && (
+          <span
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+              selected
+                ? 'bg-white/20 text-white'
+                : 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            {liveCount} live
+          </span>
+        )}
+        <span
+          className={`text-[10px] ${
+            highlighted ? 'font-bold' : 'font-mono'
+          } ${selected ? 'text-emerald-100' : 'text-slate-400 dark:text-zinc-400'}`}
+        >
+          {highlighted ? 'Select' : `${route.stops?.length || 0} stops`}
+        </span>
+      </div>
+    </button>
+  );
+}
+
 // ---- Line Control Panel (GTFS Rail Lines Toggle) ----
 interface LineControlPanelProps {
   visibleLines: Record<string, boolean>;
+  lineColorsByRoute?: Record<string, string>;
   onToggle: (routeName: string) => void;
-  showHeader?: boolean;
+  onToggleAll: (showAll: boolean) => void;
+  onClose: () => void;
+  isLoading?: boolean;
 }
 
 function LineControlPanel({
   visibleLines,
+  lineColorsByRoute,
   onToggle,
-  showHeader = true,
+  onToggleAll,
+  onClose,
+  isLoading = false,
 }: LineControlPanelProps) {
   const lineDisplayNames: Record<string, string> = {
     AGL: 'Ampang Line (LRT)',
+    AG: 'Ampang Line (LRT)',
     SPL: 'Sri Petaling Line (LRT)',
+    SP: 'Sri Petaling Line (LRT)',
+    PH: 'Sri Petaling Line (LRT)',
     KJL: 'Kelana Jaya Line (LRT)',
+    KJ: 'Kelana Jaya Line (LRT)',
     MRL: 'KL Monorail',
+    MR: 'KL Monorail',
     KGL: 'Kajang Line (MRT)',
+    KG: 'Kajang Line (MRT)',
     PYL: 'Putrajaya Line (MRT)',
+    PY: 'Putrajaya Line (MRT)',
     BRT: 'BRT Sunway Line',
     SAL: 'Shah Alam Line (LRT3)',
+    SA: 'Shah Alam Line (LRT3)',
   };
 
-  const lineColors: Record<string, string> = {
+  const fallbackLineColors: Record<string, string> = {
     AGL: '#F59E0B',
+    AG: '#F59E0B',
     SPL: '#8E2A4E',
+    SP: '#8E2A4E',
+    PH: '#8E2A4E',
     KJL: '#D9248A',
+    KJ: '#D9248A',
     MRL: '#84BD00',
+    MR: '#84BD00',
     KGL: '#059669',
+    KG: '#059669',
     PYL: '#FFCD00',
+    PY: '#FFCD00',
     BRT: '#115740',
     SAL: '#FF00FF',
+    SA: '#FF00FF',
   };
 
   const routes = Object.keys(visibleLines);
+  const allVisible = routes.length > 0 && routes.every((route) => visibleLines[route] !== false);
 
   return (
-    <div className="line-control-panel bg-white/95 backdrop-blur rounded-xl border border-slate-200 shadow-lg p-3 text-xs min-w-[200px]">
-      {showHeader && (
-        <div className="flex items-center gap-2 font-bold text-slate-700 mb-2 border-b border-slate-100 pb-2">
-          <Layers size={14} className="text-blue-600" />
-          <span>Rail Lines</span>
+    <div
+      id="rail-lines-panel"
+      data-map-control
+      role="dialog"
+      aria-label="Rail lines filter"
+      className={`line-control-panel ${MAP_PANEL_BASE_CLASS} sm:w-[272px] text-xs`}
+    >
+      <div
+        className="sm:hidden w-9 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mt-2 shrink-0"
+        aria-hidden="true"
+      />
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-3.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <h3 className="font-bold text-slate-900 dark:text-white text-sm truncate">Rail Lines</h3>
         </div>
-      )}
-      <div className="space-y-1.5">
-        {routes.map((routeName) => {
-          const isChecked = visibleLines[routeName] !== false;
-          const displayName = lineDisplayNames[routeName] || routeName;
-          const color = lineColors[routeName] || '#3388ff';
-
-          return (
-            <label
-              key={routeName}
-              className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded-lg transition-colors"
+        <div className="flex items-center gap-1 shrink-0">
+          {routes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onToggleAll(!allVisible)}
+              className="inline-flex items-center justify-center px-2.5 py-1 sm:min-h-8 rounded-lg text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/15 transition-colors"
             >
-              <span
-                className="w-3 h-3 rounded-full shrink-0 shadow-xs"
-                style={{ backgroundColor: color }}
-              />
-              <input
-                type="checkbox"
-                checked={isChecked}
-                onChange={() => onToggle(routeName)}
-                className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-200 focus:ring-2 accent-blue-600"
-              />
-              <span
-                className={`font-medium leading-tight ${
-                  isChecked ? 'text-slate-800' : 'text-slate-400'
-                }`}
-              >
-                {displayName}
-              </span>
-            </label>
-          );
-        })}
+              {allVisible ? 'Hide all' : 'Show all'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center justify-center min-h-8 min-w-8 rounded-lg text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+            aria-label="Close rail lines filter"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+        {isLoading && routes.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-500 dark:text-zinc-400">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-blue-400" />
+            <span>Loading rail lines...</span>
+          </div>
+        ) : routes.length === 0 ? (
+          <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-400">
+            No rail lines available
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {routes.map((routeName) => {
+              const isChecked = visibleLines[routeName] !== false;
+              const displayName = lineDisplayNames[routeName] || routeName;
+              const color = lineColorsByRoute?.[routeName] || fallbackLineColors[routeName] || '#3388ff';
+
+              return (
+                <label
+                  key={routeName}
+                  className="flex items-center gap-2.5 min-h-[44px] sm:min-h-0 px-2.5 py-2 sm:py-1.5 rounded-xl cursor-pointer hover:bg-slate-100/80 dark:hover:bg-white/10 transition-colors select-none"
+                >
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+                    style={{ backgroundColor: color }}
+                  />
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => onToggle(routeName)}
+                    style={{ minHeight: '16px' }}
+                    className="w-4 h-4 shrink-0 rounded border-slate-300 dark:border-white/25 text-blue-600 focus:ring-blue-500/30 focus:ring-2 accent-blue-600"
+                  />
+                  <span
+                    className={`text-[13px] sm:text-xs font-medium leading-tight ${
+                      isChecked
+                        ? 'text-slate-800 dark:text-zinc-100'
+                        : 'text-slate-400 dark:text-zinc-500'
+                    }`}
+                  >
+                    {displayName}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ---- Station Marker System Legend Modal ----
+// ---- Map Legend Modal ----
 interface MapLegendModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+const LEGEND_RAIL_LINES = [
+  { name: 'Kelana Jaya', color: '#D9248A', badge: 'LRT' },
+  { name: 'Ampang', color: '#F59E0B', badge: 'LRT' },
+  { name: 'Sri Petaling', color: '#8E2A4E', badge: 'LRT' },
+  { name: 'Kajang', color: '#059669', badge: 'MRT' },
+  { name: 'Putrajaya', color: '#FFCD00', badge: 'MRT' },
+  { name: 'KL Monorail', color: '#84BD00', badge: 'MR' },
+  { name: 'BRT Sunway', color: '#115740', badge: 'BRT' },
+  { name: 'Shah Alam', color: '#FF00FF', badge: 'LRT3' },
+];
 
 function MapLegendModal({ isOpen, onClose }: MapLegendModalProps) {
   if (!isOpen) return null;
 
   return (
     <div
+      id="map-legend-modal"
       data-map-control
-      className="map-legend-modal absolute top-[68px] right-4 z-[1001] w-[340px] max-w-[calc(100vw-2rem)] bg-white/98 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-2xl p-4 text-xs space-y-4 max-h-[calc(100dvh-12rem)] overflow-y-auto animate-slide-up"
+      role="dialog"
+      aria-label="Map legend"
+      className={`map-legend-modal ${MAP_PANEL_BASE_CLASS} sm:w-[368px] text-xs`}
     >
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <div className="flex items-center gap-2">
-          <Train className="w-4 h-4 text-blue-600" />
-          <h3 className="font-bold text-slate-800 text-sm">Station Marker System</h3>
+      <div
+        className="sm:hidden w-9 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mt-2 shrink-0"
+        aria-hidden="true"
+      />
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-4 border-b border-slate-100 dark:border-white/10 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <h3 className="font-bold text-slate-900 dark:text-white text-sm truncate">Map Legend</h3>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors text-sm font-bold"
-          aria-label="Close legend"
+          className="inline-flex items-center justify-center min-h-8 min-w-8 rounded-lg text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+          aria-label="Close map legend"
         >
-          ✕
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Marker Types */}
-      <div className="space-y-2.5">
-        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Station Types</span>
-        
-        <div className="grid grid-cols-2 gap-2">
-          {/* Station */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div className="w-[18px] h-[18px] rounded-full bg-[#8E2A4E] shadow-[0_0_0_2px_#fff,0_2px_4px_rgba(0,0,0,0.18)] flex items-center justify-center shrink-0">
-              <div className="w-[9px] h-[9px] rounded-full bg-white" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Station</div>
-              <div className="text-[10px] text-slate-400">18px line colour ring</div>
-            </div>
-          </div>
-
-          {/* Shared Track */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div
-              className="w-[18px] h-[18px] rounded-full shadow-[0_0_0_2px_#fff,0_2px_4px_rgba(0,0,0,0.18)] flex items-center justify-center shrink-0"
-              style={{ background: 'conic-gradient(#F59E0B 0deg 180deg, #8E2A4E 180deg 360deg)' }}
-            >
-              <div className="w-[9px] h-[9px] rounded-full bg-white" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Shared track</div>
-              <div className="text-[10px] text-slate-400">Equal line segments</div>
-            </div>
-          </div>
-
-          {/* Interchange */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div
-              className="w-[24px] h-[24px] rounded-full shadow-[0_0_0_2px_#fff,0_2px_6px_rgba(0,0,0,0.22)] flex items-center justify-center shrink-0"
-              style={{ background: 'conic-gradient(#F59E0B 0deg 120deg, #8E2A4E 120deg 240deg, #D9248A 240deg 360deg)' }}
-            >
-              <div className="w-[12px] h-[12px] rounded-full bg-white" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Interchange</div>
-              <div className="text-[10px] text-slate-400">28px multi-line hub</div>
-            </div>
-          </div>
-
-          {/* Selected */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div className="w-[26px] h-[26px] rounded-full bg-[#D9248A] shadow-[0_0_0_2px_#fff,0_2px_6px_rgba(0,0,0,0.25)] flex items-center justify-center shrink-0">
-              <div className="w-[18px] h-[18px] rounded-full bg-[#0F172A] flex items-center justify-center">
-                <Train size={9} className="text-white" />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+        {/* Section 1: Rail Stations */}
+        <div className="space-y-2">
+          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider">
+            Rail Stations
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-[22px] h-[22px] rounded-full bg-[#D9248A] border-[3.5px] border-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] flex items-center justify-center shrink-0">
+                <div className="w-[7px] h-[7px] rounded-full bg-white" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Station</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Single-line LRT / MRT / Monorail
+                </div>
               </div>
             </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Selected</div>
-              <div className="text-[10px] text-slate-400">36px navy + train glyph</div>
-            </div>
-          </div>
 
-          {/* Search Origin */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div className="w-[20px] h-[20px] rounded-full bg-[#8E2A4E] shadow-[0_0_0_2px_#fff,0_0_0_4px_rgba(20,184,166,0.5),0_0_8px_rgba(20,184,166,0.6)] flex items-center justify-center shrink-0">
-              <div className="w-[9px] h-[9px] rounded-full bg-white" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Search origin</div>
-              <div className="text-[10px] text-teal-600 font-semibold">Teal radius halo</div>
-            </div>
-          </div>
-
-          {/* Cluster */}
-          <div className="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-2.5">
-            <div className="w-[22px] h-[22px] rounded-full bg-[#0F172A] border-2 border-teal-500 shadow-sm flex items-center justify-center text-[10px] font-black text-white shrink-0">
-              12
-            </div>
-            <div>
-              <div className="font-bold text-slate-700 text-[11px]">Cluster</div>
-              <div className="text-[10px] text-slate-400">Zoomed-out count</div>
-            </div>
-          </div>
-
-          {/* Live Feeder Bus */}
-          <div className="p-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center gap-2.5 col-span-2">
-            <div className="w-[26px] h-[26px] rounded-full bg-[#30D158] shadow-[0_2px_8px_rgba(48,209,88,0.35)] flex items-center justify-center text-xs text-white shrink-0">
-              <Bus size={13} className="text-white" />
-            </div>
-            <div>
-              <div className="font-bold text-slate-800 text-[11px] flex items-center gap-1.5">
-                <span>Live MRT Feeder Bus</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div
+                className="w-[22px] h-[22px] rounded-full border-[3.5px] border-white shadow-[0_2px_6px_rgba(0,0,0,0.2)] flex items-center justify-center shrink-0"
+                style={{ background: 'conic-gradient(#F59E0B 0deg 120deg, #8E2A4E 120deg 240deg, #D9248A 240deg 360deg)' }}
+              >
+                <div className="w-[7px] h-[7px] rounded-full bg-white" />
               </div>
-              <div className="text-[10px] text-slate-500">Real-time GPS telemetry from data.gov.my</div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Interchange</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Multi-line hub or shared track
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div
+                className="w-[22px] h-[22px] rounded-full bg-[#D9248A] border-[3.5px] border-white flex items-center justify-center shrink-0"
+                style={{ boxShadow: '0 0 0 4px rgba(217,36,138,0.28), 0 0 0 1.5px #D9248A, 0 2px 6px rgba(0,0,0,0.2)' }}
+              >
+                <div className="w-[7px] h-[7px] rounded-full bg-white" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Selected Station</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Line-color halo &amp; ripple pulse
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-[26px] h-[26px] rounded-full bg-[#0f172a] border-[2.5px] border-[#14b8a6]/75 shadow-sm flex items-center justify-center text-[10px] font-extrabold text-white shrink-0">
+                12
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Cluster</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Grouped when zoomed out
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Line Colours */}
-      <div className="space-y-2 border-t border-slate-100 pt-3">
-        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Line Colours</span>
-        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#D9248A' }} />
-            <span className="font-medium text-slate-700 truncate">Kelana Jaya</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#D9248A</span>
+        {/* Section 2: Parking & Location */}
+        <div className="space-y-2 border-t border-slate-100 dark:border-white/10 pt-3.5">
+          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider">
+            Parking &amp; Location
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-[26px] h-[26px] rounded-[8px] border-[1.5px] border-slate-500 bg-white text-slate-700 shadow-xs flex items-center justify-center shrink-0">
+                <Car className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Private Bay</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Bookable host parking bay
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-[26px] h-[26px] rounded-[8px] border-2 border-white bg-[#0071e3] text-white shadow-sm ring-1 ring-black/10 dark:ring-white/15 flex items-center justify-center shrink-0">
+                <Car className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Selected / Reserved</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Active booking or selected bay
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 sm:col-span-2 space-y-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6366f1] text-white border border-white/90 shadow-xs text-[10px] font-extrabold leading-tight">
+                  <Car className="w-2.5 h-2.5" />
+                  12 bays
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f59e0b] text-white border border-white/90 shadow-xs text-[10px] font-extrabold leading-tight">
+                  <Car className="w-2.5 h-2.5" />
+                  3 bays
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ef4444] text-white border border-white/90 shadow-xs text-[10px] font-extrabold leading-tight">
+                  <Car className="w-2.5 h-2.5" />
+                  FULL
+                </span>
+              </div>
+              <div>
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Public Drive-In Lots</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Live availability · Indigo open, amber low (≤5), red full
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full bg-[#007aff]/20 flex items-center justify-center shrink-0">
+                <div className="w-3 h-3 rounded-full bg-[#007aff] border-2 border-white shadow-xs" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Your Location</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Current GPS position
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-2.5">
+              <div className="w-6 h-6 rounded-full border-2 border-dashed border-[#14B8A6] bg-[#14B8A6]/10 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Search Radius</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Active radius around station
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#F59E0B' }} />
-            <span className="font-medium text-slate-700 truncate">Ampang</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#F59E0B</span>
+        </div>
+
+        {/* Section 3: Bus Routes & Live Feeders */}
+        <div className="space-y-2 border-t border-slate-100 dark:border-white/10 pt-3.5">
+          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider">
+            Bus Routes &amp; Live Feeders
+          </span>
+          <div className="grid grid-cols-1 gap-2">
+            <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center gap-3">
+              <div className="flex flex-col items-center shrink-0 pt-1">
+                <div className="relative w-6 h-6 rounded-full bg-[#059669] border-2 border-white shadow-sm flex items-center justify-center">
+                  <span
+                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[4px] border-r-[4px] border-b-[6px] border-l-transparent border-r-transparent border-b-[#059669]"
+                    aria-hidden="true"
+                  />
+                  <Bus className="w-3 h-3 text-white" />
+                </div>
+                <span className="mt-0.5 px-1 rounded bg-slate-900 text-white font-mono text-[8px] font-bold leading-tight">
+                  T780
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px] flex items-center gap-1.5">
+                  <span>Live Feeder Bus</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Real-time GPS vehicle (visible when a bus route is selected)
+                </div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-100 dark:border-white/10 flex items-center gap-3">
+              <div className="relative w-8 h-3 flex items-center justify-center shrink-0">
+                <span className="w-full h-1.5 rounded-full bg-[#008716] ring-2 ring-white shadow-xs" />
+                <span className="absolute w-2.5 h-2.5 rounded-full bg-[#008716] border-[1.5px] border-white shadow-xs" />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 dark:text-zinc-100 text-[11px]">Bus Route &amp; Stops</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400 leading-snug">
+                  Road path &amp; stops for selected Rapid KL route
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#8E2A4E' }} />
-            <span className="font-medium text-slate-700 truncate">Sri Petaling</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#8E2A4E</span>
-          </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#059669' }} />
-            <span className="font-medium text-slate-700 truncate">Kajang Line</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#059669</span>
-          </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#FFCD00' }} />
-            <span className="font-medium text-slate-700 truncate">Putrajaya Line</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#FFCD00</span>
-          </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#84BD00' }} />
-            <span className="font-medium text-slate-700 truncate">KL Monorail</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#84BD00</span>
-          </div>
-          <div className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-50">
-            <span className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style={{ background: '#FF00FF' }} />
-            <span className="font-medium text-slate-700 truncate">Shah Alam Line (LRT3)</span>
-            <span className="text-[10px] text-slate-400 font-mono ml-auto">#FF00FF</span>
+        </div>
+
+        {/* Section 4: Rail Lines */}
+        <div className="space-y-2 border-t border-slate-100 dark:border-white/10 pt-3.5">
+          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider">
+            Rail Lines
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+            {LEGEND_RAIL_LINES.map((line) => (
+              <div
+                key={line.name}
+                className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-50/70 dark:bg-white/5"
+              >
+                <span
+                  className="w-3 h-3 rounded-full shrink-0 shadow-xs ring-1 ring-black/10 dark:ring-white/15"
+                  style={{ backgroundColor: line.color }}
+                />
+                <span className="font-medium text-slate-700 dark:text-zinc-200 truncate">
+                  {line.name}
+                </span>
+                <span className="ml-auto shrink-0 rounded px-1 py-0.5 text-[9px] font-bold bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-zinc-300">
+                  {line.badge}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1005,6 +1252,45 @@ export default function CommuterMap({
       .sort((a, b) => a.routeId.localeCompare(b.routeId, undefined, { numeric: true }));
   }, [liveBusesData]);
 
+  // Fast lookup map of live vehicle counts by route short name / normalized code
+  const liveBusCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    availableBusRoutes.forEach(({ routeId, count }) => {
+      const exact = routeId.trim().toUpperCase();
+      if (exact) {
+        counts.set(exact, (counts.get(exact) || 0) + count);
+      }
+      const norm = normalizeBusRouteCode(exact);
+      if (norm && norm !== exact) {
+        counts.set(norm, (counts.get(norm) || 0) + count);
+      }
+    });
+    return counts;
+  }, [availableBusRoutes]);
+
+  const getLiveBusCount = (shortName: string, routeId: string) => {
+    const upperShort = shortName.trim().toUpperCase();
+    const upperId = routeId.trim().toUpperCase();
+    const normShort = normalizeBusRouteCode(upperShort);
+    return (
+      liveBusCounts.get(upperShort) ??
+      liveBusCounts.get(upperId) ??
+      (normShort ? liveBusCounts.get(normShort) : undefined) ??
+      0
+    );
+  };
+
+  const trimmedBusSearch = busRouteSearch.trim().toLowerCase();
+  const filteredBusRoutes = useMemo(() => {
+    if (!trimmedBusSearch) return allStaticRoutes;
+    return allStaticRoutes.filter(
+      (r) =>
+        r.shortName.toLowerCase().includes(trimmedBusSearch) ||
+        r.longName.toLowerCase().includes(trimmedBusSearch) ||
+        r.connectedStations?.some((s) => s.toLowerCase().includes(trimmedBusSearch)),
+    );
+  }, [allStaticRoutes, trimmedBusSearch]);
+
   const focusBusRouteOnMap = (routeId: string) => {
     const routeData = getRapidBusRoute(routeId);
     const normTarget = normalizeBusRouteCode(routeId);
@@ -1074,6 +1360,7 @@ export default function CommuterMap({
   const handleSelectRoute = (routeId: string | null) => {
     handleSetBusRoute(routeId);
     setOpenPanel(null);
+    setBusRouteSearch('');
 
     if (!routeId) return;
     lastFocusedBusRouteRef.current = routeId;
@@ -1242,7 +1529,11 @@ export default function CommuterMap({
           setAllLines(linesData);
 
           const uniqueRoutes = [
-            ...new Set<string>(linesData.features.map((f: RailLineFeature) => f.properties.route_name)),
+            ...new Set<string>(
+              linesData.features
+                .map((f: RailLineFeature) => f.properties?.route_name)
+                .filter((name): name is string => Boolean(name)),
+            ),
           ];
           const initVisible: Record<string, boolean> = {};
           uniqueRoutes.forEach((route) => {
@@ -1267,6 +1558,23 @@ export default function CommuterMap({
     );
     return { type: 'FeatureCollection', features: filtered };
   }, [allLines, visibleLines]);
+
+  const lineColorsByRoute = useMemo(() => {
+    const colors: Record<string, string> = {};
+    allLines?.features?.forEach((feature) => {
+      const name = feature?.properties?.route_name;
+      const color = feature?.properties?.route_color;
+      if (name && color && !colors[name]) {
+        colors[name] = color;
+      }
+    });
+    return colors;
+  }, [allLines]);
+
+  const routeNames = Object.keys(visibleLines);
+  const totalLineCount = routeNames.length;
+  const visibleLineCount = routeNames.filter((name) => visibleLines[name] !== false).length;
+  const hiddenLineCount = totalLineCount - visibleLineCount;
 
   // Filter stations: only LRT, MRT, Monorail
   const transitStations = useMemo(() => (stationData as any).features.filter((f: any) => {
@@ -1414,6 +1722,21 @@ export default function CommuterMap({
     if (!selectedStationCoords) return [];
     return findRoutesServingStation(selectedStationCoords, selectedStation);
   }, [selectedStationCoords, selectedStation]);
+
+  const visibleStationServingRoutes = useMemo(() => {
+    if (trimmedBusSearch || !selectedStationCoords) return [];
+    return stationServingRoutes.slice(0, 8);
+  }, [trimmedBusSearch, selectedStationCoords, stationServingRoutes]);
+
+  const stationServingRouteIdSet = useMemo(
+    () => new Set(visibleStationServingRoutes.map((r) => r.routeId)),
+    [visibleStationServingRoutes],
+  );
+
+  const remainingBusRoutes = useMemo(() => {
+    if (trimmedBusSearch || stationServingRouteIdSet.size === 0) return filteredBusRoutes;
+    return filteredBusRoutes.filter((r) => !stationServingRouteIdSet.has(r.routeId));
+  }, [filteredBusRoutes, stationServingRouteIdSet, trimmedBusSearch]);
 
   // Nearest bus stop on the active bus route to the currently selected parking spot
   const nearestStopToActiveSpot = useMemo(() => {
@@ -1684,6 +2007,16 @@ export default function CommuterMap({
       ...prev,
       [routeName]: !prev[routeName],
     }));
+  };
+
+  const handleToggleAllLines = (showAll: boolean) => {
+    setVisibleLines((prev) => {
+      const next: Record<string, boolean> = {};
+      Object.keys(prev).forEach((routeName) => {
+        next[routeName] = showAll;
+      });
+      return next;
+    });
   };
 
   // Show parking spots whenever a station is selected
@@ -2443,30 +2776,209 @@ export default function CommuterMap({
         })}
       </MapContainer>
 
-      {/* Station Marker System Legend Modal */}
+      {/* Mobile scrim when Lines, Bus Routes, or Legend bottom sheet is open */}
+      {!targetSpot && (openPanel === 'lines' || openPanel === 'busRoutes' || openPanel === 'legend') && (
+        <div
+          className="sm:hidden absolute inset-0 z-[1000] bg-black/30 backdrop-blur-[1px]"
+          onClick={() => setOpenPanel(null)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Rail Lines Filter Panel (Sibling of .map-toolbar so overflow-x-auto never clips it) */}
+      {!targetSpot && openPanel === 'lines' && (
+        <LineControlPanel
+          visibleLines={visibleLines}
+          lineColorsByRoute={lineColorsByRoute}
+          onToggle={handleLineToggle}
+          onToggleAll={handleToggleAllLines}
+          onClose={() => setOpenPanel(null)}
+          isLoading={gtfsLoading}
+        />
+      )}
+
+      {/* Rapid KL Bus Routes Panel (Sibling of .map-toolbar so overflow-x-auto never clips it) */}
+      {!targetSpot && openPanel === 'busRoutes' && (
+        <div
+          id="bus-routes-panel"
+          data-map-control
+          role="dialog"
+          aria-label="Rapid KL bus routes"
+          className={`${MAP_PANEL_BASE_CLASS} sm:w-[336px] text-xs`}
+        >
+          <div
+            className="sm:hidden w-9 h-1 rounded-full bg-slate-300 dark:bg-white/25 mx-auto mt-2 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-3.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Bus className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm truncate">
+                Rapid KL Bus Routes
+              </h3>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {effectiveBusRoute && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoute(null)}
+                  className="inline-flex items-center justify-center px-2.5 py-1 sm:min-h-8 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors"
+                >
+                  Clear route
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpenPanel(null)}
+                className="inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-8 md:min-w-8 rounded-lg text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                aria-label="Close bus routes"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+            <div className="relative flex items-center">
+              <Search
+                className="pointer-events-none absolute left-3 w-4 h-4 md:w-3.5 md:h-3.5 text-slate-400 dark:text-zinc-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Search routes (e.g. T776, 770, 400)..."
+                aria-label="Search bus routes"
+                value={busRouteSearch}
+                onChange={(e) => setBusRouteSearch(e.target.value)}
+                className="w-full h-11 md:h-9 pl-9 md:pl-8 pr-11 md:pr-8 text-base md:text-xs bg-slate-100/80 dark:bg-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 border border-slate-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"
+              />
+              {busRouteSearch && (
+                <button
+                  type="button"
+                  onClick={() => setBusRouteSearch('')}
+                  aria-label="Clear bus route search"
+                  className="absolute right-0.5 md:right-1 flex h-10 w-10 md:h-7 md:w-7 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+                >
+                  <X className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 space-y-2">
+            {/* Section 1: Connecting routes passing near parking spot to station */}
+            {selectedSpot && selectedSpotConnectingRoutes.length > 0 && !trimmedBusSearch && (
+              <div>
+                <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider px-2 py-1">
+                  Connecting to this Parking Bay
+                </div>
+                <div className="space-y-1">
+                  {selectedSpotConnectingRoutes.map((cr) => (
+                    <BusRouteListRow
+                      key={`conn-${cr.route.routeId}`}
+                      route={cr.route}
+                      selected={effectiveBusRoute?.toUpperCase() === cr.route.shortName.toUpperCase()}
+                      liveCount={getLiveBusCount(cr.route.shortName, cr.route.routeId)}
+                      highlighted
+                      subtitle={
+                        cr.nearestStopToSpot
+                          ? `${cr.distanceToSpotMeters}m walk to ${cr.nearestStopToSpot.stop.stopName}`
+                          : `Passes within ${cr.distanceToSpotMeters}m`
+                      }
+                      onSelect={() => handleSelectRoute(cr.route.shortName)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Section 2: Routes serving the selected station */}
+            {visibleStationServingRoutes.length > 0 && (
+              <div>
+                <div className="text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider px-2 py-1">
+                  Serving {selectedStation || 'Selected Station'}
+                </div>
+                <div className="space-y-1">
+                  {visibleStationServingRoutes.map((r) => (
+                    <BusRouteListRow
+                      key={`srv-${r.routeId}`}
+                      route={r}
+                      selected={effectiveBusRoute?.toUpperCase() === r.shortName.toUpperCase()}
+                      liveCount={getLiveBusCount(r.shortName, r.routeId)}
+                      onSelect={() => handleSelectRoute(r.shortName)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Section 3: Matching / All Rapid Bus KL Routes */}
+            {remainingBusRoutes.length > 0 ? (
+              <div>
+                <div className="text-[10px] font-bold text-slate-400 dark:text-zinc-400 uppercase tracking-wider px-2 py-1">
+                  {trimmedBusSearch
+                    ? `Matching Routes (${remainingBusRoutes.length})`
+                    : visibleStationServingRoutes.length > 0
+                    ? `Other Rapid Bus Routes (${remainingBusRoutes.length})`
+                    : `All Rapid Bus Routes (${remainingBusRoutes.length})`}
+                </div>
+                <div className="space-y-1">
+                  {remainingBusRoutes.slice(0, 50).map((r) => (
+                    <BusRouteListRow
+                      key={r.routeId}
+                      route={r}
+                      selected={effectiveBusRoute?.toUpperCase() === r.shortName.toUpperCase()}
+                      liveCount={getLiveBusCount(r.shortName, r.routeId)}
+                      onSelect={() => handleSelectRoute(r.shortName)}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              visibleStationServingRoutes.length === 0 && (
+                <div className="py-8 px-4 text-center space-y-1.5">
+                  <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+                    No matching bus routes found
+                  </p>
+                  <p className="text-[11px] text-slate-400 dark:text-zinc-400">
+                    Try a route code like T776, 770, or a station name.
+                  </p>
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Map Legend Modal */}
       <MapLegendModal
-        isOpen={openPanel === 'legend'}
+        isOpen={!targetSpot && openPanel === 'legend'}
         onClose={() => setOpenPanel(null)}
       />
 
       {/* GTFS Data Loading Overlay */}
       {!targetSpot && gtfsLoading && (
-        <div className="absolute inset-0 z-[1001] bg-white/70 backdrop-blur-sm flex items-center justify-center rounded-2xl">
-          <div className="flex items-center gap-3 bg-white border border-slate-200 shadow-lg px-5 py-3 rounded-xl">
-            <Loader2 size={20} className="animate-spin text-blue-600" />
-            <span className="text-sm font-semibold text-slate-700">Loading map data...</span>
+        <div className="absolute inset-0 z-[1001] bg-white/70 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center rounded-2xl">
+          <div className="flex items-center gap-3 bg-white dark:bg-[#1c1c1e] border border-slate-200 dark:border-white/12 shadow-lg px-5 py-3 rounded-xl">
+            <Loader2 size={20} className="animate-spin text-blue-600 dark:text-blue-400" />
+            <span className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Loading map data...</span>
           </div>
         </div>
       )}
 
       {/* GTFS Error Banner */}
       {!targetSpot && gtfsError && (
-        <div className="absolute top-16 left-4 right-4 z-[1001] bg-red-50 border border-red-200 text-red-700 text-xs px-4 py-2 rounded-lg shadow">
+        <div className="absolute top-16 left-4 right-4 z-[1001] bg-red-50 dark:bg-red-950/90 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-200 text-xs px-4 py-2 rounded-lg shadow">
           ⚠️ Rail data unavailable: {gtfsError}
         </div>
       )}
 
-      {/* Top Bar: Station Indicator (mobile only), Radius, Lines & Legend */}
+      {/* Top Bar: Station Indicator (mobile only), Radius, Lines, Bus Routes & Legend */}
       {!targetSpot && <div className="map-toolbar absolute top-3 left-3 right-3 z-[800] flex items-center justify-between gap-2.5 overflow-x-auto no-scrollbar pointer-events-none">
         {/* Left: Active Station control (mobile only; on desktop the sidebar handles stations).
             On phones it gets its own full-width row: picking a station is the screen's primary job. */}
@@ -2500,8 +3012,8 @@ export default function CommuterMap({
           </button>
         </div>
 
-        {/* Right: Radius Filter, Lines Toggle, Legend */}
-        <div className="map-toolbar__filters pointer-events-auto flex items-center gap-2.5 flex-nowrap shrink-0 ml-auto">
+        {/* Right: Radius Filter, Lines Toggle, Bus Routes Toggle, Legend */}
+        <div className="map-toolbar__filters pointer-events-auto flex items-center gap-2 flex-nowrap shrink-0 ml-auto">
           {/* Radius Filter — auto-refilters nearby spots on change */}
           <SystemSelect
             value={distanceRadius}
@@ -2520,229 +3032,59 @@ export default function CommuterMap({
           </SystemSelect>
 
           {/* Rail Lines Toggle */}
-          <div className="map-lines-control relative flex flex-col items-start" data-map-control>
-            <button
-              type="button"
-              onClick={() => setOpenPanel((panel) => panel === 'lines' ? null : 'lines')}
-              aria-expanded={openPanel === 'lines'}
-              aria-controls="rail-lines-panel"
-              className="map-capsule workspace-map-control flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold"
-            >
-              <Layers className="h-3.5 w-3.5 text-blue-600" />
-              Lines
-              <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openPanel === 'lines' ? 'rotate-180' : ''}`} />
-            </button>
-
-            {openPanel === 'lines' && (
-              <div id="rail-lines-panel" className="map-lines-control__panel origin-top-right right-0 absolute top-full mt-1.5 animate-slide-up">
-                <LineControlPanel
-                  visibleLines={visibleLines}
-                  onToggle={handleLineToggle}
-                  showHeader={false}
-                />
-              </div>
+          <button
+            type="button"
+            data-map-control
+            onClick={() => setOpenPanel((panel) => panel === 'lines' ? null : 'lines')}
+            aria-expanded={openPanel === 'lines'}
+            aria-controls="rail-lines-panel"
+            className="map-capsule workspace-map-control flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold"
+          >
+            <Layers className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Lines</span>
+            {hiddenLineCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-blue-600/12 dark:bg-blue-400/20 text-blue-700 dark:text-blue-300 text-[10px] font-bold tabular-nums leading-none">
+                {visibleLineCount}/{totalLineCount}
+              </span>
             )}
-          </div>
+            <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openPanel === 'lines' ? 'rotate-180' : ''}`} />
+          </button>
 
           {/* Selective Rapid KL Bus Route Dropdown Filter */}
-          <div className="map-bus-routes-control relative flex flex-col items-start" data-map-control>
-            <button
-              type="button"
-              onClick={() => setOpenPanel((panel) => panel === 'busRoutes' ? null : 'busRoutes')}
-              aria-expanded={openPanel === 'busRoutes'}
-              aria-controls="bus-routes-panel"
-              className={`map-capsule workspace-map-control flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold ${
-                effectiveBusRoute ? 'is-active-bus' : ''
-              }`}
-            >
-              <Bus className={`h-3.5 w-3.5 ${effectiveBusRoute ? 'text-white' : 'text-emerald-600'}`} />
-              {effectiveBusRoute ? (
-                <span>{`Route ${effectiveBusRoute}`}</span>
-              ) : (
-                <span>
-                  <span className="sm:hidden">Bus</span>
-                  <span className="hidden sm:inline">Bus Routes</span>
-                </span>
-              )}
-              {effectiveBusRoute ? (
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelectRoute(null);
-                  }}
-                  className="ml-0.5 hover:bg-emerald-700 rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer"
-                  title="Clear bus route"
-                >
-                  ✕
-                </span>
-              ) : (
-                <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openPanel === 'busRoutes' ? 'rotate-180' : ''}`} />
-              )}
-            </button>
-
-            {openPanel === 'busRoutes' && (
-              <div
-                id="bus-routes-panel"
-                className="origin-top-right right-0 absolute top-full mt-1.5 z-[1001] w-72 sm:w-80 bg-white/98 backdrop-blur-md rounded-xl border border-slate-200 shadow-xl overflow-hidden animate-slide-up"
-              >
-                <div className="p-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Bus className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-[11px] font-bold text-slate-800">Rapid KL Bus Route</span>
-                  </div>
-                  {effectiveBusRoute && (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectRoute(null)}
-                      className="text-[10px] text-rose-600 hover:text-rose-700 font-semibold"
-                    >
-                      Hide Route
-                    </button>
-                  )}
-                </div>
-
-                <div className="p-2 border-b border-slate-100">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Search routes (e.g. T776, 770, 400)..."
-                      value={busRouteSearch}
-                      onChange={(e) => setBusRouteSearch(e.target.value)}
-                      className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-100 focus:border-emerald-500"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-
-                <div className="p-1 max-h-64 overflow-y-auto no-scrollbar space-y-1">
-                  {/* Clear route option */}
-                  {effectiveBusRoute && (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectRoute(null)}
-                      className="w-full text-left px-2.5 py-1.5 text-xs rounded-lg transition-colors flex items-center justify-between text-rose-600 hover:bg-rose-50"
-                    >
-                      <span className="font-semibold">✕ Hide Bus Route (Clean View)</span>
-                    </button>
-                  )}
-
-                  {/* Section 1: Connecting routes passing near parking spot to station */}
-                  {selectedSpot && selectedSpotConnectingRoutes.length > 0 && !busRouteSearch && (
-                    <div className="mb-1">
-                      <div className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider px-2 py-1 flex items-center gap-1">
-                        <span>🌟 Connecting to this Parking Bay</span>
-                      </div>
-                      {selectedSpotConnectingRoutes.map((cr) => {
-                        const isThisSelected = effectiveBusRoute?.toUpperCase() === cr.route.shortName.toUpperCase();
-                        return (
-                          <button
-                            key={`conn-${cr.route.routeId}`}
-                            type="button"
-                            onClick={() => handleSelectRoute(cr.route.shortName)}
-                            className={`w-full text-left px-2.5 py-2 text-xs rounded-lg transition-colors flex items-center justify-between ${
-                              isThisSelected ? 'bg-emerald-600 text-white font-bold' : 'bg-emerald-50/70 hover:bg-emerald-100/70 text-slate-800'
-                            }`}
-                          >
-                            <div className="min-w-0 pr-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
-                                  isThisSelected ? 'bg-emerald-800 text-white' : 'bg-emerald-200/90 text-emerald-900'
-                                }`}>
-                                  {cr.route.shortName}
-                                </span>
-                                <span className="truncate font-semibold">{cr.route.longName}</span>
-                              </div>
-                              <div className={`text-[10px] mt-0.5 ${isThisSelected ? 'text-emerald-100' : 'text-emerald-700'}`}>
-                                {cr.nearestStopToSpot
-                                  ? `${cr.distanceToSpotMeters}m walk to ${cr.nearestStopToSpot.stop.stopName}`
-                                  : `Passes within ${cr.distanceToSpotMeters}m`}
-                              </div>
-                            </div>
-                            <span className="text-[10px] shrink-0 font-bold">Select</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Section 2: Routes serving the selected station */}
-                  {selectedStationCoords && stationServingRoutes.length > 0 && !busRouteSearch && (
-                    <div className="mb-1">
-                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider px-2 py-1">
-                        Serving {selectedStation || 'Selected Station'}
-                      </div>
-                      {stationServingRoutes.slice(0, 8).map((r) => {
-                        const isThisSelected = effectiveBusRoute?.toUpperCase() === r.shortName.toUpperCase();
-                        return (
-                          <button
-                            key={`srv-${r.routeId}`}
-                            type="button"
-                            onClick={() => handleSelectRoute(r.shortName)}
-                            className={`w-full text-left px-2.5 py-1.5 text-xs rounded-lg transition-colors flex items-center justify-between ${
-                              isThisSelected ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 truncate">
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
-                                isThisSelected ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'
-                              }`}>
-                                {r.shortName}
-                              </span>
-                              <span className="truncate">{r.longName}</span>
-                            </div>
-                            <span className={`text-[10px] font-mono shrink-0 ml-1.5 ${isThisSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
-                              {r.stops?.length || 0} stops
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Section 3: All Rapid Bus KL Routes */}
-                  <div>
-                    {(!selectedStationCoords || busRouteSearch) && (
-                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1">
-                        All Rapid Bus Routes ({allStaticRoutes.length})
-                      </div>
-                    )}
-                    {allStaticRoutes
-                      .filter((r) =>
-                        r.shortName.toLowerCase().includes(busRouteSearch.toLowerCase()) ||
-                        r.longName.toLowerCase().includes(busRouteSearch.toLowerCase())
-                      )
-                      .slice(0, 30)
-                      .map((r) => {
-                        const isThisSelected = effectiveBusRoute?.toUpperCase() === r.shortName.toUpperCase();
-                        return (
-                          <button
-                            key={r.routeId}
-                            type="button"
-                            onClick={() => handleSelectRoute(r.shortName)}
-                            className={`w-full text-left px-2.5 py-1.5 text-xs rounded-lg transition-colors flex items-center justify-between ${
-                              isThisSelected ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 truncate">
-                              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
-                                isThisSelected ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'
-                              }`}>
-                                {r.shortName}
-                              </span>
-                              <span className="truncate">{r.longName}</span>
-                            </div>
-                            <span className={`text-[10px] font-mono shrink-0 ml-1.5 ${isThisSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
-                              {r.stops?.length || 0} stops
-                            </span>
-                          </button>
-                        );
-                      })}
-                  </div>
-                </div>
-              </div>
+          <button
+            type="button"
+            data-map-control
+            onClick={() => setOpenPanel((panel) => panel === 'busRoutes' ? null : 'busRoutes')}
+            aria-expanded={openPanel === 'busRoutes'}
+            aria-controls="bus-routes-panel"
+            className={`map-capsule workspace-map-control flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold ${
+              effectiveBusRoute ? 'is-active-bus' : ''
+            }`}
+          >
+            <Bus className={`h-3.5 w-3.5 shrink-0 ${effectiveBusRoute ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
+            {effectiveBusRoute ? (
+              <span>{`Route ${effectiveBusRoute}`}</span>
+            ) : (
+              <span>
+                <span className="sm:hidden">Bus</span>
+                <span className="hidden sm:inline">Bus Routes</span>
+              </span>
             )}
-          </div>
+            {effectiveBusRoute ? (
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleSelectRoute(null);
+                }}
+                className="ml-0.5 hover:bg-emerald-700 rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer"
+                title="Clear bus route"
+              >
+                ✕
+              </span>
+            ) : (
+              <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${openPanel === 'busRoutes' ? 'rotate-180' : ''}`} />
+            )}
+          </button>
 
           {/* Legend Button */}
           <button
@@ -2751,10 +3093,10 @@ export default function CommuterMap({
             onClick={() => setOpenPanel((panel) => panel === 'legend' ? null : 'legend')}
             aria-expanded={openPanel === 'legend'}
             aria-controls="map-legend-modal"
-            className="map-capsule workspace-map-control hidden sm:flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold"
+            className="map-capsule workspace-map-control flex items-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-semibold"
           >
-            <Info className="h-3.5 w-3.5 text-blue-600" />
-            Legend
+            <Info className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Legend</span>
           </button>
         </div>
       </div>}
