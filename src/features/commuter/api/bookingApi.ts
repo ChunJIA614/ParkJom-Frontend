@@ -40,6 +40,8 @@ export interface BookingQuote {
   rentalSubtotal: number;
   expiresAt: string;
   platformFee: number;
+  platformCommissionRate?: number;
+  ownerPayoutAmount?: number;
   renterTotal: number;
 }
 
@@ -304,6 +306,8 @@ export interface ActiveBookingData {
   ratePerDay?: number;
   rentalSubtotal?: number;
   platformFee?: number;
+  platformCommissionRate?: number;
+  ownerPayoutAmount?: number;
   createdAt?: string;
   checkedInAt?: string | null;
   actualExitAt?: string | null;
@@ -419,6 +423,8 @@ export function normalizeActiveBooking(data: ActiveBookingData): Booking {
     ratePerDay: data.ratePerDay,
     rentalSubtotal: data.rentalSubtotal,
     platformFee: data.platformFee,
+    platformCommissionRate: data.platformCommissionRate,
+    ownerPayoutAmount: data.ownerPayoutAmount,
     createdAt: data.createdAt,
     checkedInAt: data.checkedInAt ?? null,
     actualExitAt: data.actualExitAt ?? null,

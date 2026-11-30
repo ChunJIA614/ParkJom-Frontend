@@ -2455,6 +2455,8 @@ export default function CommuterDashboard() {
             total: localBooking.totalPaid, reference: record?.bookingReference || localBooking.bookingReference,
             plate: item?.vehiclePlate || localBooking.vehiclePlate || vehicles.find(vehicle => vehicle.vehicleId === record?.vehicleId)?.plate,
             platformFee: record?.platformFee ?? localBooking.platformFee,
+            platformFeeRate: record?.platformCommissionRate ?? localBooking.platformCommissionRate,
+            ownerPayoutAmount: record?.ownerPayoutAmount ?? localBooking.ownerPayoutAmount,
             address,
             cancellationReason: record?.cancellationReason,
             directions: latitude && longitude || address ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(latitude && longitude ? latitude + ',' + longitude : address || '') : undefined,

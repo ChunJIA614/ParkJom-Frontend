@@ -15,6 +15,8 @@ export interface BookingHistoryBooking {
   bookedDays?: number;
   ratePerDay?: number;
   platformFee?: number;
+  platformCommissionRate?: number;
+  ownerPayoutAmount?: number;
   canCancel?: boolean;
   hasOpenedBollard?: boolean;
   cancellationReason: string | null;
@@ -114,6 +116,8 @@ function normalizeBooking(value: unknown): BookingHistoryBooking | null {
   const vehicleId = readField(data, 'vehicleId', 'VehicleId');
   const totalAmount = readField(data, 'totalAmount', 'TotalAmount');
   const platformFee = readField(data, 'platformFee', 'PlatformFee');
+  const platformCommissionRate = readField(data, 'platformCommissionRate', 'PlatformCommissionRate');
+  const ownerPayoutAmount = readField(data, 'ownerPayoutAmount', 'OwnerPayoutAmount');
   const canCancel = readField(data, 'canCancel', 'CanCancel');
   const hasOpenedBollard = readField(data, 'hasOpenedBollard', 'HasOpenedBollard');
   if (
@@ -138,6 +142,8 @@ function normalizeBooking(value: unknown): BookingHistoryBooking | null {
     bookedDays: Number(readField(data, 'bookedDays', 'BookedDays')) || undefined,
     ratePerDay: typeof readField(data, 'ratePerDay', 'RatePerDay') === 'number' ? Number(readField(data, 'ratePerDay', 'RatePerDay')) : undefined,
     platformFee: typeof platformFee === 'number' ? platformFee : undefined,
+    platformCommissionRate: typeof platformCommissionRate === 'number' ? platformCommissionRate : undefined,
+    ownerPayoutAmount: typeof ownerPayoutAmount === 'number' ? ownerPayoutAmount : undefined,
     canCancel: typeof canCancel === 'boolean' ? canCancel : undefined,
     hasOpenedBollard: typeof hasOpenedBollard === 'boolean' ? hasOpenedBollard : undefined,
     cancellationReason: readField(data, 'cancellationReason', 'CancellationReason') as string | null ?? null,

@@ -11,8 +11,15 @@ export interface BookingDateRangeValidation {
   missingMonths: string[];
   totalDays: number;
   openDates: string[];
+  skippedWeekendDates: string[];
   unavailableDates: string[];
   error: string | null;
+}
+
+export function isWeekendIsoDateKey(dateKey: string): boolean {
+  if (!isValidIsoDateKey(dateKey)) return false;
+  const day = dateFromIsoKey(dateKey).getDay();
+  return day === 0 || day === 6;
 }
 
 export function isValidIsoDateKey(dateKey: string): boolean {
@@ -135,6 +142,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: 0,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: null,
     };
@@ -147,6 +155,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: 0,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: 'Choose valid check-in and check-out dates.',
     };
@@ -159,6 +168,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: 0,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: 'Choose an end date on or after the start date.',
     };
@@ -171,6 +181,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: 0,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: `Bookings open from ${formatIsoDateShort(minimumBookingDate)}.`,
     };
@@ -184,6 +195,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: 0,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: 'Choose valid check-in and check-out dates.',
     };
@@ -198,16 +210,20 @@ export function validateBookingDateRange({
       missingMonths,
       totalDays: dates.length,
       openDates: [],
+      skippedWeekendDates: [],
       unavailableDates: [],
       error: null,
     };
   }
 
   const openDates: string[] = [];
+  const skippedWeekendDates: string[] = [];
   const unavailableDates: string[] = [];
   for (const dateKey of dates) {
     if (isDateAvailableInMap(dateKey, availabilityByMonth, minimumBookingDate)) {
       openDates.push(dateKey);
+    } else if (dateKey !== startDate && dateKey !== endDate && isWeekendIsoDateKey(dateKey)) {
+      skippedWeekendDates.push(dateKey);
     } else {
       unavailableDates.push(dateKey);
     }
@@ -220,6 +236,7 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: dates.length,
       openDates,
+      skippedWeekendDates,
       unavailableDates,
       error: dates.length === 1
         ? `${formatIsoDateShort(startDate)} is not available for booking. Please select an available date.`
@@ -236,8 +253,9 @@ export function validateBookingDateRange({
       missingMonths: [],
       totalDays: dates.length,
       openDates,
+      skippedWeekendDates,
       unavailableDates,
-      error: `Selected range includes unavailable date${unavailableDates.length === 1 ? '' : 's'} (${formatted}${suffix}). Please select consecutive available dates only.`,
+      error: `Selected range includes unavailable date${unavailableDates.length === 1 ? '' : 's'} (${formatted}${suffix}). Unavailable weekends in between are skipped automatically.`,
     };
   }
 
@@ -247,6 +265,7 @@ export function validateBookingDateRange({
     missingMonths: [],
     totalDays: dates.length,
     openDates,
+    skippedWeekendDates,
     unavailableDates: [],
     error: null,
   };

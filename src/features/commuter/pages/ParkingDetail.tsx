@@ -129,6 +129,8 @@ const dateFromKey = dateFromIsoKey;
 
 const formatDateKey = formatIsoDateShort;
 
+const formatCommissionPercent = (rate: number): string => `${Number(rate.toFixed(2))}%`;
+
 const getCalendarDateKeys = (month: Date) => {
   const firstDay = startOfMonth(month);
   const firstWeekday = firstDay.getDay();
@@ -1132,6 +1134,8 @@ export default function ParkingDetail() {
         bookedDays: quote.bookedDays,
         ratePerDay: quote.ratePerDay,
         platformFee: quote.platformFee,
+        platformCommissionRate: quote.platformCommissionRate,
+        ownerPayoutAmount: quote.ownerPayoutAmount,
         rentalSubtotal: quote.rentalSubtotal,
         createdAt: confirmation.data.createdAt,
         spot: parkingSpot,
@@ -1213,7 +1217,7 @@ export default function ParkingDetail() {
       return;
     }
     if (!rangeValidation.isValid) {
-      setBookingError(rangeValidation.error || 'Select consecutive available dates before requesting a quote.');
+      setBookingError(rangeValidation.error || 'Select available dates before requesting a quote.');
       return;
     }
     if (invalidDates || isBookingLoading || isGracePeriodActive) return;
@@ -1299,6 +1303,8 @@ export default function ParkingDetail() {
             plate: vehicles.find(vehicle => vehicle.vehicleId === selectedVehicleId)?.plate,
             address: spot.address,
             platformFee: quote?.platformFee,
+            platformFeeRate: quote?.platformCommissionRate,
+            ownerPayoutAmount: quote?.ownerPayoutAmount,
             directions: latitude && longitude || spot.address ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(latitude && longitude ? latitude + ',' + longitude : spot.address) : undefined,
           }}
         />
@@ -1567,7 +1573,7 @@ export default function ParkingDetail() {
                             ? 'Checking spot availability…'
                             : currentMonthAvailability
                               ? `${currentMonthAvailability.totalAvailableDates} available days published for this period`
-                              : 'Choose consecutive available dates to reserve your bay'}
+                              : 'Choose available dates to reserve your bay'}
                       </p>
                     </div>
 
@@ -1658,6 +1664,10 @@ export default function ParkingDetail() {
                         const isRangeActive = Boolean(startDate && endDate && startDate !== endDate);
                         const isInCalendarSpan = Boolean(startDate && endDate && dateKey > startDate && dateKey < endDate);
                         const isInRangeOpen = isInCalendarSpan && isAvailable;
+                        const prevKey = toDateInput(addDays(dateFromKey(dateKey), -1));
+                        const nextKey = toDateInput(addDays(dateFromKey(dateKey), 1));
+                        const isPrevInRangeOpen = Boolean(isRangeActive && prevKey >= startDate && prevKey <= endDate && isDateAvailable(prevKey));
+                        const isNextInRangeOpen = Boolean(isRangeActive && nextKey >= startDate && nextKey <= endDate && isDateAvailable(nextKey));
                         const isPast = dateKey < minimumBookingDate;
                         const isToday = dateKey === toDateInput(today);
                         const isDisabled = isPast || !isAvailable || isAvailabilityLoading;
@@ -1665,13 +1675,13 @@ export default function ParkingDetail() {
 
                         return (
                           <div key={dateKey} className="relative flex h-10 sm:h-11 items-center justify-center">
-                            {isRangeActive && isStart && isAvailable && colIndex < 6 && (
+                            {isRangeActive && isStart && isAvailable && isNextInRangeOpen && colIndex < 6 && (
                               <span
                                 className="pointer-events-none absolute inset-y-0.5 left-1/2 right-0 bg-black/[0.08] dark:bg-white/[0.14]"
                                 aria-hidden="true"
                               />
                             )}
-                            {isRangeActive && isEnd && isAvailable && colIndex > 0 && (
+                            {isRangeActive && isEnd && isAvailable && isPrevInRangeOpen && colIndex > 0 && (
                               <span
                                 className="pointer-events-none absolute inset-y-0.5 left-0 right-1/2 bg-black/[0.08] dark:bg-white/[0.14]"
                                 aria-hidden="true"
@@ -1680,8 +1690,8 @@ export default function ParkingDetail() {
                             {isInRangeOpen && (
                               <span
                                 className={`pointer-events-none absolute inset-y-0.5 inset-x-0 bg-black/[0.08] dark:bg-white/[0.14] ${
-                                  colIndex === 0 ? 'rounded-l-full' : ''
-                                } ${colIndex === 6 ? 'rounded-r-full' : ''}`}
+                                  colIndex === 0 || !isPrevInRangeOpen ? 'rounded-l-full' : ''
+                                } ${colIndex === 6 || !isNextInRangeOpen ? 'rounded-r-full' : ''}`}
                                 aria-hidden="true"
                               />
                             )}
@@ -1736,7 +1746,7 @@ export default function ParkingDetail() {
                   {/* Range selection notices */}
                   {startDate && !endDate && !dateSelectionError && (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#f0f7ff] dark:bg-blue-950/30 p-3 border border-[#007AFF]/20 dark:border-blue-500/30">
-                      <p className="text-sm sm:text-base font-medium text-[#007AFF] dark:text-[#3894FF]">Choose a consecutive end date, or reserve for 1 day.</p>
+                      <p className="text-sm sm:text-base font-medium text-[#007AFF] dark:text-[#3894FF]">Choose an end date, or reserve for 1 day.</p>
                       <button
                         type="button"
                         onClick={() => handleDateSelection(startDate)}
@@ -1749,7 +1759,7 @@ export default function ParkingDetail() {
 
                   {startDate && endDate && startDate === endDate && !dateSelectionError && !dateValidationError && (
                     <p className="text-xs font-medium text-[#16a34a]">
-                      ✓ 1-day booking selected for {formatDateKey(startDate)}. Click any later consecutive available date on the calendar to extend your reservation.
+                      ✓ 1-day booking selected for {formatDateKey(startDate)}. Click any later available date on the calendar to extend your reservation.
                     </p>
                   )}
 
@@ -1757,7 +1767,11 @@ export default function ParkingDetail() {
                     <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/40 p-3 text-xs text-emerald-800 dark:text-emerald-300">
                       <div className="flex items-center gap-1.5 font-semibold">
                         <span>✓</span>
-                        <span>{openDaysInRange.length} consecutive day{openDaysInRange.length === 1 ? '' : 's'} selected ({formatDateKey(startDate)} – {formatDateKey(endDate)})</span>
+                        <span>
+                          {rangeValidation.skippedWeekendDates.length > 0
+                            ? `${openDaysInRange.length} available day${openDaysInRange.length === 1 ? '' : 's'} selected (${formatDateKey(startDate)} – ${formatDateKey(endDate)} · weekends skipped)`
+                            : `${openDaysInRange.length} day${openDaysInRange.length === 1 ? '' : 's'} selected (${formatDateKey(startDate)} – ${formatDateKey(endDate)})`}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -2276,23 +2290,33 @@ export default function ParkingDetail() {
               </div>
 
               {/* Price Quote Breakdown */}
-              {quote && (
-                <div className="space-y-2 pt-2 text-xs border-t border-black/[0.06] dark:border-white/[0.08]">
-                  <div className="flex justify-between">
-                    <span className="text-[#5f6368] dark:text-[#A1A1AA]">RM {quote.ratePerDay.toFixed(2)} × {quote.bookedDays} day{quote.bookedDays === 1 ? '' : 's'}</span>
-                    <span className="font-semibold text-[#111] dark:text-white">RM {quote.rentalSubtotal.toFixed(2)}</span>
+              {quote && (() => {
+                const quotePlatformFee = quote.platformFee;
+                const quoteNetParkingFee = typeof quote.ownerPayoutAmount === 'number'
+                  ? quote.ownerPayoutAmount
+                  : Math.max(0, Number((quote.renterTotal - quotePlatformFee).toFixed(2)));
+                const quoteCommissionRate = typeof quote.platformCommissionRate === 'number' && Number.isFinite(quote.platformCommissionRate)
+                  ? quote.platformCommissionRate
+                  : (quote.renterTotal > 0 ? Number(((quotePlatformFee / quote.renterTotal) * 100).toFixed(2)) : 0);
+
+                return (
+                  <div className="space-y-2 pt-2 text-xs border-t border-black/[0.06] dark:border-white/[0.08]">
+                    <div className="flex justify-between">
+                      <span className="text-[#5f6368] dark:text-[#A1A1AA]">Parking fee ({quote.bookedDays} day{quote.bookedDays === 1 ? '' : 's'})</span>
+                      <span className="font-semibold text-[#111] dark:text-white">RM {quoteNetParkingFee.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#5f6368] dark:text-[#A1A1AA]">{formatCommissionPercent(quoteCommissionRate)} platform fee</span>
+                      <span className="font-semibold text-[#111] dark:text-white">RM {quotePlatformFee.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-sm text-[#111] dark:text-white pt-2 border-t border-black/[0.06] dark:border-white/10">
+                      <span>Total</span>
+                      <span className="text-[#007AFF] dark:text-[#3894FF]">RM {quote.renterTotal.toFixed(2)}</span>
+                    </div>
+                    <p className="text-[10px] text-[#9ca3af] dark:text-[#71717A] pt-0.5">Quote expires {parseTimestamp(quote.expiresAt).toLocaleTimeString('en-MY', displayDateOptions({ hour: '2-digit', minute: '2-digit' }))}.</p>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-[#5f6368] dark:text-[#A1A1AA]">10% platform fee</span>
-                    <span className="font-semibold text-[#111] dark:text-white">RM {quote.platformFee.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-sm text-[#111] dark:text-white pt-2 border-t border-black/[0.06] dark:border-white/10">
-                    <span>Total</span>
-                    <span className="text-[#007AFF] dark:text-[#3894FF]">RM {quote.renterTotal.toFixed(2)}</span>
-                  </div>
-                  <p className="text-[10px] text-[#9ca3af] dark:text-[#71717A] pt-0.5">Quote expires {parseTimestamp(quote.expiresAt).toLocaleTimeString('en-MY', displayDateOptions({ hour: '2-digit', minute: '2-digit' }))}.</p>
-                </div>
-              )}
+                );
+              })()}
 
               {bookingNotice && (
                 <div className="flex items-start gap-2 text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/40 rounded-xl p-2.5">

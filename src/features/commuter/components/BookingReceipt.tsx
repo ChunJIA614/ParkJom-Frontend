@@ -19,6 +19,8 @@ export interface BookingReceiptData {
   directions?: string;
   address?: string;
   platformFee?: number;
+  platformFeeRate?: number;
+  ownerPayoutAmount?: number;
   cancellationReason?: string | null;
 }
 
@@ -122,9 +124,23 @@ export function BookingReceiptCard({ data, heading: Heading = 'h1', onParkingPas
               <dt>Daily rate</dt><dd>{formatMoney(data.rate)} × {data.days} {data.days === 1 ? 'day' : 'days'}</dd>
             </div>
           )}
-          {data.platformFee != null && <div className="flex items-center justify-between gap-3 text-sm">
-            <dt className="text-muted-foreground">Platform fee</dt><dd>{formatMoney(data.platformFee)}</dd>
-          </div>}
+          {data.platformFee != null && (() => {
+            const netParkingFee = data.ownerPayoutAmount ?? Math.max(0, Number((data.total - data.platformFee).toFixed(2)));
+            const resolvedRate = typeof data.platformFeeRate === 'number' && Number.isFinite(data.platformFeeRate)
+              ? data.platformFeeRate
+              : (data.total > 0 ? Number(((data.platformFee / data.total) * 100).toFixed(2)) : null);
+
+            return (
+              <>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <dt className="text-muted-foreground">Parking fee</dt><dd>{formatMoney(netParkingFee)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <dt className="text-muted-foreground">{resolvedRate != null ? `${Number(resolvedRate.toFixed(2))}% platform fee` : 'Platform fee'}</dt><dd>{formatMoney(data.platformFee)}</dd>
+                </div>
+              </>
+            );
+          })()}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
             <dt className="text-base font-semibold">{paid ? 'Total paid' : 'Booking total'}</dt>
             <dd className="text-xl font-bold tabular-nums sm:text-2xl">{formatMoney(data.total)}</dd>

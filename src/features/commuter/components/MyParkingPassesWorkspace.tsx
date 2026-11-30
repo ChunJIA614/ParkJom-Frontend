@@ -483,6 +483,8 @@ export const MyParkingPassesWorkspace: React.FC<MyParkingPassesWorkspaceProps> =
               days: effectiveBooking.bookedDays,
               rate: effectiveBooking.ratePerDay,
               platformFee: effectiveBooking.platformFee,
+              platformFeeRate: effectiveBooking.platformCommissionRate,
+              ownerPayoutAmount: effectiveBooking.ownerPayoutAmount,
               total: effectiveBooking.totalPaid,
               reference: effectiveBooking.bookingReference,
               plate: effectiveBooking.vehiclePlate,

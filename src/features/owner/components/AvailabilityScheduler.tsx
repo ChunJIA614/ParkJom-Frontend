@@ -1916,7 +1916,7 @@ export default function AvailabilityScheduler({
                   </button>
                 </div>
                 {setupStep === 3 && (
-                  <p className="text-right text-[11px] text-slate-500 dark:text-slate-400">Standard platform fee: 10% of booking total</p>
+                  <p className="text-right text-[11px] text-slate-500 dark:text-slate-400">Platform fee applies per booking based on current platform settings</p>
                 )}
               </div>
             </footer>

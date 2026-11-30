@@ -132,6 +132,8 @@ export interface Booking {
   ratePerDay?: number;
   rentalSubtotal?: number;
   platformFee?: number;
+  platformCommissionRate?: number;
+  ownerPayoutAmount?: number;
   createdAt?: string;
   checkedInAt?: string | null;
   actualExitAt?: string | null;
